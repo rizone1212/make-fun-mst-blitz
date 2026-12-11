@@ -1,32 +1,34 @@
 """Minimum Spanning Tree Blitz — exact MST total weight (Kruskal).
 
-Reads one graph from standard input:
-  first line: n m   (vertex count, edge count; vertices are 0-based)
-  next m lines: u v w   (edge endpoints and integer weight)
-Prints the exact total weight of the minimum spanning tree, or -1
-when the graph is not connected.
+Grading harness (program/v1): reads the graph from /input/<id>.in
+(the only file in /input) and writes the answer to /output/<id>.out.
+Standard input is closed and standard output is not read there, so
+file mode is tried first; stdin/stdout remains as a local fallback
+for tests.
+
+Input format: first line n m (vertex count, edge count; vertices
+are 0-based), then m lines u v w. Answer: exact MST total weight,
+or -1 when the graph is not connected.
 
 Python 3.13, standard library only. Kruskal with union-find
-(path compression + union by size); the sort is the C-level
-Timsort, and input is parsed with a single C-level split.
+(path halving + union by size); the sort is the C-level Timsort,
+and input is parsed with a single C-level split.
 """
 
+import os
 import sys
 
 
-def solve() -> None:
-    data = sys.stdin.buffer.read().split()
-    if not data:
-        return
-    nums = list(map(int, data))
+def solve_bytes(data: bytes) -> str:
+    parts = data.split()
+    if not parts:
+        return "-1"
+    nums = list(map(int, parts))
     n = nums[0]
     m = nums[1] if len(nums) > 1 else 0
     if n <= 1:
-        sys.stdout.write("0")
-        return
+        return "0"
 
-    # Parse edges straight from the int list: avoids per-edge
-    # iterator/next overhead on million-edge inputs.
     edges = []
     append = edges.append
     idx = 2
@@ -49,8 +51,7 @@ def solve() -> None:
     taken = 0
     need = n - 1
     for w, u, v in edges:
-        # Inline find with path halving: no function call per edge,
-        # which is the hot path on large inputs.
+        # Inline find with path halving: no function call per edge.
         while parent[u] != u:
             parent[u] = parent[parent[u]]
             u = parent[u]
@@ -69,8 +70,27 @@ def solve() -> None:
             if taken == need:
                 break
 
-    sys.stdout.write(str(total) if taken == need else "-1")
+    return str(total) if taken == need else "-1"
+
+
+def main() -> None:
+    # Harness mode: /input/<id>.in -> /output/<id>.out
+    try:
+        names = [f for f in os.listdir("/input") if f.endswith(".in")]
+    except OSError:
+        names = []
+    if names:
+        os.makedirs("/output", exist_ok=True)
+        for name in names:
+            with open(os.path.join("/input", name), "rb") as fh:
+                answer = solve_bytes(fh.read())
+            out_name = name[:-3] + ".out"
+            with open(os.path.join("/output", out_name), "w") as fh:
+                fh.write(answer + "\n")
+        return
+    # Local fallback: stdin -> stdout
+    sys.stdout.write(solve_bytes(sys.stdin.buffer.read()))
 
 
 if __name__ == "__main__":
-    solve()
+    main()
